@@ -1,4 +1,4 @@
-// version d25db071
+// version 488b3b29
 // guarda la app en el movil para abrirla sin internet; si hay conexion, la renueva sola para la proxima vez
 const C = 'lista-jordi', F = ['./', 'manifest.webmanifest', 'icono-180.png', 'icono-192.png', 'icono-512.png'];
 let nueva = false;
