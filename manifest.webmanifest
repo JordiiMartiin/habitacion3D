@@ -1,8 +1,7 @@
 {
  "id": "./",
- "name": "La lista de Jordi",
- "short_name": "Lista Jordi",
- "description": "Lista de deseos de Jordi, con su habitación en 3D.",
+ "name": "Lista",
+ "short_name": "Lista",
  "lang": "es",
  "start_url": "./",
  "scope": "./",
