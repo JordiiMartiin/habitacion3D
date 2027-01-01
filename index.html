@@ -20,20 +20,31 @@ input{flex:1;min-width:0;height:54px;padding:0 16px;border:0;background:transpar
 <button id="go">Entrar</button><p id="m" role="alert"></p><noscript>Activa JavaScript para entrar.</noscript></form>
 <script>
 (() => {
-  const $ = (i) => document.getElementById(i), p = $('p'), go = $('go'), m = $('m'), SS = 'k'; let data = null;
+  const $ = (i) => document.getElementById(i), p = $('p'), go = $('go'), m = $('m'), SS = 'k', APPS = [{"d": "../habitacion/", "s": "kv", "sal": "XkczGzNy1CbZoF6J+PthBzeruiAzJsoj6tbvnx5rvVI=", "t": "V7PGfOGmLeOlhDzo/IfDEHUCnd6YzRvc2vRaMeec"}, {"d": "../habitacion3D/", "s": "k", "sal": "AXcaiPrDt3FmkfPixsNu3lfUMnnKt4oZ7XatmV14k2E=", "t": "vwT0AR9CCKkF9zL4tfp+hM2i54B8eoRO2Qhs+srp"}], YO = 1; let data = null;
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
   const file = () => data || (data = fetch('datos.bin').then((r) => { if (!r.ok) throw new Error('red'); return r.arrayBuffer(); }).then((b) => new Uint8Array(b)).catch((e) => { data = null; throw e; }));
   const derive = async (w, d) => new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: d.subarray(0, 32), iterations: 1000000 }, await crypto.subtle.importKey('raw', new TextEncoder().encode(w), 'PBKDF2', false, ['deriveBits']), 256));
   const open = async (raw, d) => { const k = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
-    const html = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.subarray(32, 44) }, k, d.subarray(44)));
+    let html = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.subarray(32, 44) }, k, d.subarray(44)));
     try { sessionStorage.setItem(SS, btoa(String.fromCharCode(...raw))); } catch (e) {}
+    const pon = '<main id="famPage">'; html = html.replace(pon, () => pon + '<button type="button" id="salir" style="float:right;position:relative;z-index:2;margin:14px 14px 0 10px;min-height:44px;padding:0 18px;border:1.5px solid currentColor;border-radius:999px;background:transparent;color:inherit;font:600 .95rem/1 system-ui,sans-serif;cursor:pointer" onclick="try{sessionStorage.removeItem(&quot;k&quot;)}catch(e){}location.reload()">Salir</button>');
     document.open(); document.write(html); document.close(); };
   const busy = (b) => { go.disabled = b; go.textContent = b ? 'Abriendo…' : 'Entrar'; };
   $('s').addEventListener('click', () => { const v = p.type === 'password'; p.type = v ? 'text' : 'password'; $('s').textContent = v ? 'Ocultar' : 'Ver'; $('s').setAttribute('aria-pressed', v); p.focus(); });
   p.addEventListener('input', () => { m.textContent = ''; });
   $('f').addEventListener('submit', async (e) => { e.preventDefault(); if (go.disabled) return; m.textContent = ''; busy(true); await new Promise((r) => setTimeout(r, 40)); let d;
+    // solo letras y numeros: ignora espacios, puntos, acentos y caracteres invisibles del teclado
+    const clave = p.value.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g, ''), b64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+    const raro = (x) => { busy(false); m.textContent = 'La contraseña no es el problema: este navegador no ha podido abrir la página (' + ((x && (x.name + ': ' + x.message)) || 'error') + '). Prueba en Safari o Chrome.'; };
+    let cual = -1, raw;
+    try { const R = await Promise.all(APPS.map(async (a) => { const k = await derive(clave, b64(a.sal)), t = b64(a.t); try { await crypto.subtle.decrypt({ name: 'AES-GCM', iv: t.subarray(0, 12) }, await crypto.subtle.importKey('raw', k, 'AES-GCM', false, ['decrypt']), t.subarray(12)); return k; } catch (x) { if (x && x.name === 'OperationError') return null; throw x; } })); cual = R.findIndex((k) => k); raw = R[cual]; } catch (x) { raro(x); return; }
+    if (cual < 0) { busy(false); m.textContent = 'Contraseña incorrecta. Pulsa «Ver» para comprobar lo que has escrito.'; p.select(); p.focus(); return; }
+    if (cual !== YO) { const a = APPS[cual], url = new URL(a.d, location.href).href; let hay = navigator.onLine !== false; if (!hay) try { hay = !!(await caches.match(url)); } catch (x) {}
+      if (!hay) { busy(false); m.textContent = 'No hay conexión. Inténtalo otra vez.'; return; }
+      try { sessionStorage.setItem(a.s, btoa(String.fromCharCode(...raw))); } catch (x) { raro(x); return; } location.assign(url); return; }
     try { d = await file(); } catch (x) { busy(false); m.textContent = 'No hay conexión. Inténtalo otra vez.'; return; }
-    try { await open(await derive(p.value.normalize('NFC').trim().toLowerCase(), d), d); } catch (x) { busy(false); m.textContent = 'Contraseña incorrecta'; p.select(); p.focus(); } });
+    try { await open(raw, d); } catch (x) { raro(x); } });
+  addEventListener('pageshow', (e) => { if (e.persisted) { busy(false); p.value = ''; } });
   // solo al recargar dentro de la misma sesion (por ejemplo, al cambiar la calidad del 3D); se borra al cerrar
   let k = null; try { k = sessionStorage.getItem(SS); } catch (e) {}
   if (k) { busy(true); file().then((d) => open(Uint8Array.from(atob(k), (c) => c.charCodeAt(0)), d)).catch(() => { try { sessionStorage.removeItem(SS); } catch (e) {} busy(false); }); }
